@@ -5,9 +5,12 @@ import { fmtLat, fmtLng, printScaleLabel, formatSizeLabel } from '../../lib/form
 // Lazy-loaded so MapLibre (a large dependency) ships in its own chunk and never
 // weighs down the marketing pages, which don't render the studio.
 const MapPreview = React.lazy(() => import('../MapPreview'));
+// three.js ships in its own chunk, loaded only when the plate view opens.
+const PlatePreview = React.lazy(() => import('./PlatePreview'));
 
 export default function PreviewPanel({ place, mode, themeId, layers, legendName, legendLine2, route, routeColor, mapRef, frame, onFrameChange }) {
   const [mapHealth, setMapHealth] = useState('loading'); // loading | ok | no-tiles
+  const [view, setView] = useState('map'); // map | plate
   const scaleLabel = printScaleLabel(frame?.bounds);
   const zoomIn = () => mapRef.current && mapRef.current.zoomIn();
   const zoomOut = () => mapRef.current && mapRef.current.zoomOut();
@@ -22,9 +25,14 @@ export default function PreviewPanel({ place, mode, themeId, layers, legendName,
   return (
     <div className="lg:sticky lg:top-[88px] lg:self-start">
       <div className="flex justify-center mb-5">
-        <div className="flex items-center gap-2 border border-[var(--line-strong)] rounded-full px-4 py-2">
-          <span className="w-2 h-2 rounded-full bg-[var(--rust)] animate-pulse" />
-          <span className="mono-label text-[var(--cream)]">Live 3D preview</span>
+        <div role="tablist" aria-label="Preview view" className="flex items-center border border-[var(--line-strong)] rounded-full p-1">
+          {[['map', 'Live 3D map'], ['plate', 'Printed plate']].map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}
+              className={`flex items-center gap-2 rounded-full px-4 py-1.5 transition-colors ${view === id ? 'bg-[var(--rust)]/20' : 'hover:bg-[var(--rust)]/10'}`}>
+              {view === id && <span className="w-2 h-2 rounded-full bg-[var(--rust)] animate-pulse" />}
+              <span className={`mono-label ${view === id ? 'text-[var(--cream)]' : 'text-[var(--slate)]'}`}>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -38,6 +46,16 @@ export default function PreviewPanel({ place, mode, themeId, layers, legendName,
             routePoints={route?.points} routeColor={routeColor} routeBounds={route?.bounds}
             onFrameChange={onFrameChange} onHealth={setMapHealth} />
         </Suspense>
+        {view === 'plate' && (
+          <Suspense fallback={
+            <div className="absolute inset-0 z-[405] flex items-center justify-center bg-[var(--bg-2)]">
+              <Loader2 size={22} className="animate-spin text-[var(--rust)]" />
+            </div>
+          }>
+            <PlatePreview frame={frame} />
+          </Suspense>
+        )}
+        {view === 'map' && <>
         {mapHealth === 'no-tiles' && (
           <div className="absolute top-4 left-4 right-16 z-[410] flex items-start gap-2 rounded-sm border border-[var(--rust)] bg-[var(--bg-0)]/95 px-3 py-2.5">
             <AlertTriangle size={15} className="text-[var(--rust)] mt-0.5 shrink-0" />
@@ -69,6 +87,7 @@ export default function PreviewPanel({ place, mode, themeId, layers, legendName,
           <Compass size={13} className="text-[var(--slate)]" />
           <span className="mono-label text-[var(--slate)] !text-[0.6rem]">Drag to rotate · scroll to zoom</span>
         </div>
+        </>}
       </div>
 
       <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 justify-center">
