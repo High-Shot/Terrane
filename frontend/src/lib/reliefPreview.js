@@ -54,7 +54,9 @@ async function elevationGrid(lat, lon, widthM, N) {
     const d = await fetchTile(t.z, t.x, t.y);
     if (d) data.set(`${t.x}/${t.y}`, d);
   }));
-  if (data.size === 0) throw new Error('Elevation data did not load');
+  // Terrarium covers the whole globe, so a missing tile is a failed fetch. Treating it as
+  // sea level would silently dig a pit into the plate, so fail the frame instead.
+  if (data.size < layout.tiles.length) throw new Error('Elevation data did not load');
   return sampleGrid(bbox, z, layout, mosaic(layout, data), N);
 }
 
