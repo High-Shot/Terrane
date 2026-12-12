@@ -27,6 +27,8 @@ def load_env():
         if candidate.is_file():
             for line in candidate.read_text().splitlines():
                 line = line.strip()
+                if line.startswith("export "):  # python-dotenv (used by server.py) accepts this form
+                    line = line[len("export "):].lstrip()
                 if not line or line.startswith("#") or "=" not in line:
                     continue
                 k, v = line.split("=", 1)
